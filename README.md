@@ -90,7 +90,7 @@ pnpm run deploy
 
 The production OAuth client id (Google Cloud project "PLUNZ Manga") is committed in `.env.production`; it is public by design.
 
-`wrangler.jsonc` declares the `plunz-manga` Worker, its assets, the `API_LIMIT` rate-limit binding, and the `manga.plu.nz` custom domain. CI ([`ci.yml`](.github/workflows/ci.yml)) runs tests and the build through the shared PLUNZ workflow.
+`wrangler.jsonc` declares the `plunz-manga` Worker, its assets, the `API_LIMIT` rate-limit binding, and the `manga.plu.nz` custom domain. CI ([`integration.yml`](.github/workflows/integration.yml)) runs tests and the build through the shared PLUNZ workflow.
 
 ## Content and responsibility
 
