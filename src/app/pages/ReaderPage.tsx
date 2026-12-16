@@ -45,7 +45,16 @@ export default function ReaderPage() {
     source => loadManga(source.provider, source.id),
   );
   const chapter = createMemo(() => manga()?.chapters.find(item => item.id === decodeURIComponent(params.chapterId)));
-  const pages = createLoaded(chapter, item => loadChapterPages(item, { dataSaver: settings.dataSaver }));
+  const loadedPages = createLoaded(chapter, async item => ({ chapterId: item.id, list: await loadChapterPages(item, { dataSaver: settings.dataSaver }) }));
+  /**
+   * The open chapter's pages. The previous chapter's list stays loaded while
+   * the next one loads; it must not be shown, saved as progress for the new
+   * chapter, or used to place the reader.
+   */
+  const pages = createMemo(() => {
+    const loaded = loadedPages();
+    return loaded && loaded.chapterId === chapter()?.id ? loaded.list : undefined;
+  });
   const key = () => (manga() ? mangaKey(manga()!.details.provider, manga()!.details.id) : '');
   const [modeOverride, setModeOverride] = createSignal<ReadingMode>();
   const mode = (): ReadingMode => modeOverride() ?? (manga() ? effectiveMode(key(), manga()!.details.defaultMode) : 'rtl');
@@ -146,6 +155,8 @@ export default function ReaderPage() {
   function onPointerUp(event: PointerEvent) {
     if (!pointerDown) return;
     pointerDown = false;
+    // Buttons and links (on the end slide) handle their own taps.
+    if ((event.target as Element).closest('a, button')) return;
     const dx = event.clientX - startX;
     const dy = event.clientY - startY;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
@@ -195,13 +206,13 @@ export default function ReaderPage() {
         </select>
       </header>
 
-      <Show when={manga.error() || pages.error()}>
+      <Show when={manga.error() || loadedPages.error()}>
         <EmptyState icon="library" title={t('Could not open this chapter')}>
-          <p>{errorMessage(manga.error() ?? pages.error())}</p>
+          <p>{errorMessage(manga.error() ?? loadedPages.error())}</p>
           <a href={`/manga/${params.provider}/${params.mangaId}`}>{t('Back to title')}</a>
         </EmptyState>
       </Show>
-      <Show when={(manga.loading() || pages.loading()) && !pages()}><p class="reader-loading" role="status">{t('Loading…')}</p></Show>
+      <Show when={(manga.loading() || loadedPages.loading()) && !pages()}><p class="reader-loading" role="status">{t('Loading…')}</p></Show>
 
       <Show when={pages()}>
         {list => (
@@ -262,7 +273,7 @@ export default function ReaderPage() {
 
 function EndOfChapter(props: { next?: string; label?: string; onNext: (id: string) => void; back: string }) {
   return (
-    <div class="end-of-chapter" onPointerUp={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+    <div class="end-of-chapter" onClick={event => event.stopPropagation()}>
       <p>{t('End of chapter')}</p>
       <Show when={props.next} fallback={<><p class="muted">{t('You are up to date.')}</p><a class="plz-button plz-button--outline plz-button--md" href={props.back}>{t('Back to title')}</a></>}>
         <Button type="button" onClick={() => props.onNext(props.next!)}>{t('Next: {chapter}', { chapter: props.label ?? '' })}</Button>
